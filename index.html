@@ -200,6 +200,7 @@ function dummy(n){
 let imgs = CONFIG.images.length ? CONFIG.images.map(s=>({src:s,id:s.split("/").pop()})) : Array.from({length:15},(_,i)=>({src:dummy(i+1),id:"demo_"+String(i+1).padStart(2,"0")}));
 const N = imgs.length;
 const IMG_ORDER = imgs.slice();
+if (CONFIG.randomize) imgs = shuffle(imgs);   // ページを開いた時点で、参加者ごとにタスク1の順序をランダムに決める
 const PRACTICE = (CONFIG.practiceImages.length ? CONFIG.practiceImages : [dummy(101), dummy(102)]).map((s,i) => ({src:s, id:"practice_"+(i+1)}));
 // タスク2の各バー: 素材名を見出しにし、両端の文言は{X}を素材名に置き換える(英語は小文字)
 const MAT_ITEMS = CONFIG.materials.map(m => {
@@ -313,7 +314,7 @@ function screenInstr(){
     <p>${t("instr1")(K)}</p><p>${t("instr2")(K)}</p>
     <p class="sub">${t("instr3")}</p>
     <button id="go">${t("startPractice")}</button></div>`);
-  document.getElementById("go").onclick = () => { if (CONFIG.randomize) imgs = shuffle(imgs); pi = 0; nextPractice(); };
+  document.getElementById("go").onclick = () => { pi = 0; nextPractice(); };
 }
 
 function loadStim(src, onReady, onFail){
