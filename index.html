@@ -29,10 +29,14 @@ button:focus-visible,.track:focus-visible{outline:3px solid var(--fg);outline-of
 .trial{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:74px;align-items:center}
 .bars h2{font-size:1rem;margin:0 0 40px}
 .bar{margin-bottom:36px}
-.bars.compact h2{margin-bottom:28px}
-.bars.compact .bar{margin-bottom:24px}
+/* パート2(バーが5本・文言が長い)用に少し詰める。画像の大きさはパート1と同じ */
+.bars.compact h2{font-size:.9rem;margin-bottom:40px}
+.bars.compact .bar{margin-bottom:21px}
+.bars.compact .labels{font-size:.82rem;margin-top:4px}
+.bars.compact .labels span{max-width:48%}
+.bars.compact .foot{margin-top:40px}
 .cap{font-size:.85rem;color:var(--sub);margin-bottom:6px}
-.cap.big{font-size:1rem;font-weight:bold;color:var(--fg);margin-bottom:2px}
+.cap.big{font-size:1rem;font-weight:bold;color:var(--fg);margin-bottom:5}
 .track{position:relative;height:34px;cursor:pointer;touch-action:none}
 .track::before{content:"";position:absolute;left:0;right:0;top:16px;height:2px;background:var(--line)}
 .track::after{content:"";position:absolute;left:0;right:0;top:-30px;bottom:-30px}
@@ -58,7 +62,6 @@ button:focus-visible,.track:focus-visible{outline:3px solid var(--fg);outline-of
 <script>
 /* ================= 設定 / Settings ================= */
 // 文言は {ja:"…", en:"…"} の形で書く。回答データには常に日本語ラベルが保存される。
-// 線の左端=ネガティブ、右端=ポジティブにそろえてある。
 const CONFIG = {
   defaultLang: "ja",         // URLに ?lang=en を付けると英語で開く
   images: [
@@ -67,25 +70,22 @@ const CONFIG = {
     "cloth_denim.png", "cloth_iron.png", "cloth_paper.png", "cloth_wood.png", "cloth_marble.png"
   ],
   practiceImages: [ "practice1.png", "practice2.png" ],   // 練習用2枚(本番とは別のもの)。空ならダミー画像
-  randomize: true,           // true=印象評価の提示順を参加者ごとにランダム化
-  materialOrder: "same",     // "same"=印象評価と同じ順 / "random"=ランダム
+  randomize: true,           // true=タスク1の提示順を参加者ごとにランダム化(タスク2は常にタスク1と違う順序)
 
-  // パート1: 印象評価(左=ネガティブ / 右=ポジティブ)
+  // タスク1: 質感の印象(左=ネガティブ / 右=ポジティブ)
   items: [
-    { id: "hard_soft",    left: {ja:"硬そう",       en:"Hard"},                right: {ja:"柔らかそう",     en:"Soft"} },
-    { id: "rough_smooth", left: {ja:"粗そう",       en:"Rough"},               right: {ja:"滑らかそう",     en:"Smooth"} },
-    { id: "warm_cool",    left: {ja:"冷たそう",     en:"Cold"},                right: {ja:"温かそう",       en:"Warm"} },
-    { id: "comfortable",  left: {ja:"気持ち悪そう", en:"Uncomfortable"},       right: {ja:"気持ちよさそう", en:"Comfortable"} },
-    { id: "touch",        left: {ja:"触りたくない", en:"Don't want to touch"}, right: {ja:"触りたい",       en:"Want to touch"} },
-    { id: "natural",      left: {ja:"不自然",       en:"Unnatural"},           right: {ja:"自然",           en:"Natural"},
+    { id: "hard_soft",    left: {ja:"硬そう",   en:"Hard"},      right: {ja:"柔らかそう", en:"Soft"} },
+    { id: "rough_smooth", left: {ja:"粗そう",   en:"Rough"},     right: {ja:"滑らかそう", en:"Smooth"} },
+    { id: "warm_cool",    left: {ja:"冷たそう", en:"Cold"},      right: {ja:"温かそう",   en:"Warm"} },
+    { id: "natural",      left: {ja:"不自然",   en:"Unnatural"}, right: {ja:"自然",       en:"Natural"},
       caption: {ja:"素材と形状の組み合わせが", en:"The combination of material and shape looks"} }
   ],
   heading: {
-    ja: "左の画像を見て、自身が感じ取った印象を反映する各線上の位置にそれぞれクリックしてください。直感で答えてください。",
-    en: "Look at the material in the image on the left and click, on each line, the position that reflects your impression. Answer intuitively."
+    ja: "画像内の物体の触り心地を想像し、自身が感じ取った質感の印象を各線上の位置にクリックして答えてください。直感で答えてください。",
+    en: "Imagine touching the material in the image, and click on the position on each scale that best represents your feelings from the touch. Answer intuitively."
   },
 
-  // パート2: 各素材に「どれくらい近いか」(左=らしくない / 右=らしい)
+  // タスク2: 各素材にどれくらい近いか。{X}は各素材名に置き換わる(英語は小文字)
   materials: [
     { id: "cloth", label: {ja:"布",   en:"Fabric"} },
     { id: "metal", label: {ja:"金属", en:"Metal"} },
@@ -93,10 +93,13 @@ const CONFIG = {
     { id: "wood",  label: {ja:"木材", en:"Wood"} },
     { id: "stone", label: {ja:"石",   en:"Stone"} }
   ],
-  materialScale: { left: {ja:"らしくない", en:"Not plausible"}, right: {ja:"らしい", en:"Plausible"} },
+  materialScale: {
+    left:  {ja:"全く異なるものだ",       en:"This could not in any way be {X}"},
+    right: {ja:"ほぼ間違いなく同じものだ", en:"This is almost certainly {X}"}
+  },
   materialHeading: {
-    ja: "この画像は次のそれぞれの素材にどれくらい近いと思いますか?",
-    en: "How close do you think this image is to each of the following materials?"
+    ja: "画像内の物体の素材は以下に挙げる素材にどれくらい近いと思いますか?該当する各線上の位置をクリックし、直感で答えてください。",
+    en: "To what extent does this image appear to be made of each material listed below? Click on the position on each scale that best represents your impression, and answer intuitively."
   },
 
   ui: {   // UIのカスタマイズ(パスはHTMLからの相対パス)
@@ -113,27 +116,28 @@ const CONFIG = {
 };
 
 /* ================= 画面の文言 / UI text ================= */
+// 説明画面(instr1 / p2b)には、タスク中の質問文(CONFIG.heading / materialHeading)と同じ文言を入れてある。
 const T = {
 ja: {
   title:"画像の印象評価アンケート", alt:"評価対象の画像", next:"次へ", start:"始める",
   introTitle:"画像の印象評価アンケートへのご協力のお願い",
-  intro1:n=>`${n}枚の画像が1枚ずつ順に表示されます。各画像について、自身の考えを最もよく表している位置を線上で選択し、画像の印象を示してください。その後、各画像に写っている素材がどれほど提示された単語の素材に近いかを同じく線上の位置を選択して答えていただきます。所要時間は約10分です。`,
+  intro1:n=>`${n}枚の画像が1枚ずつ順に表示されます。まず、各画像について、画像内の物体の触り心地を想像し、質感の印象を線上で答えていただきます。その後、同じ画像を再度1枚ずつ見て、画像内の物体の素材が挙げられた各素材にどれくらい近いかを線上で答えていただきます。所要時間は約10分です。`,
   intro2:"回答は匿名で処理され、研究以外の目的では使用しません。また参加は任意です。いつでも回答を中止できます。",
   narrow:"画面幅が狭いようです。パソコンで、ブラウザを広げてご回答ください。",
   age:"年齢(半角)", years:"歳", gender:"性別", male:"男性", female:"女性", other:"その他", noAnswer:"回答しない",
   cvd:"色の見えにくさを感じたことはありますか?", no:"ない", yes:"ある", unknown:"わからない",
   agree:"上記の説明を読み、調査への参加に同意します。",
   eAge:"年齢を半角数字で入力してください。", eGender:"性別を選択してください。", eCvd:"色覚についての項目を選択してください。", eAgree:"同意にチェックを入れてください。",
-  instrTitle:"回答のしかた(1/2:印象評価)",
-  instr1:k=>`画面の左側に画像、右側に${k}本の線が表示されます。画像から受けた印象に近い位置を、各線上で<b>クリック</b>してください。クリック後もドラッグで調整できます。`,
-  instr2:k=>`${k}本すべてに回答すると「次へ」が押せます。正解・不正解はありませんので、直感でお答えください。`,
+  instrTitle:"回答のしかた(1/2:質感の印象)",
+  instr1:k=>`画面の左側に画像、右側に${k}本の線が表示されます。各線の左右の端には、反対の意味を表す言葉が書かれています。画像内の物体の触り心地を想像し、自身が感じ取った質感の印象を各線上の位置にクリックして答えてください。クリック後もドラッグで位置を調整できます。`,
+  instr2:k=>`正解・不正解はありません。直感で答えてください。`,
   instr3:"まず練習をしていただきます。", startPractice:"練習を始める",
   pracDone:"練習終了です。", pracDone2:"本番も同じ手順で回答してください。", startMain:"本番を始める",
   cPractice:(i,n)=>`練習 ${i} / ${n}`, cVas:(i,n)=>`印象評価 ${i} / ${n}`, cMat:(i,n)=>`素材 ${i} / ${n}`,
   hintAll:k=>`${k}本すべてに回答してください`, hintLeft:n=>`あと${n}本`, imgFail:"画像を読み込めませんでした: ",
   p2Title:"回答のしかた(2/2:素材)",
-  p2a:"印象評価は終了です。次は、先ほどと同じ画像を1枚ずつ見て、その画像がそれぞれの素材にどれくらい近いかを答えてください。",
-  p2b:"左側に画像、右側に素材ごとの線が表示されます。各素材について、画像がその素材らしいと思う程度を線上でクリックしてください(左端が「らしくない」、右端が「らしい」)。すべての線に回答すると「次へ」が押せます。",
+  p2a:"質感の印象の回答は終了です。次は、先ほどと同じ画像を見て、素材の認識について回答していただきます。",
+  p2b:"画面の左側に画像、右側に素材ごとの線が表示されます。表示される画像内の物体の素材は次に挙げるそれぞれの素材にどれくらい近いと思うか、該当する各線上の位置をクリックして回答してください。直感で答えてください。各線の左端は「全く異なるものだ」、右端は「ほぼ間違いなく同じものだ」を表します。",
   thanks:"本当にありがとうございました。", sending:"送信しています…", wait:"このままお待ちください。",
   ok:"回答は送信されました。このページを閉じて構いません。",
   fail:"送信に失敗しました。もう一度送信するか、回答ファイルを保存して実施者にお送りください。",
@@ -143,23 +147,23 @@ ja: {
 en: {
   title:"Image Impression Survey", alt:"Image to rate", next:"Next", start:"Start",
   introTitle:"Image Impression Survey: Invitation to Participate",
-  intro1:n=>`You will be shown ${n} images, one at a time. For each image, please indicate your impression by selecting a position on the line that best reflects your judgment. Afterward, you will be asked to indicate—again by selecting a position on a line—how closely the material shown in each image corresponds to a specific material term provided. The task will take approximately 10 minutes to complete.`,
+  intro1:n=>`You will be shown ${n} images, one at a time. First, for each image, you will imagine touching the material in the image and indicate your impression of its texture on a set of scales. Afterward, you will see the same images again, one at a time, and indicate to what extent each image appears to be made of each of the listed materials. The task will take approximately 10 minutes.`,
   intro2:"Your responses are anonymous and will be used for research purposes only. Participation is voluntary, and you may stop at any time.",
   narrow:"Your screen looks narrow. Please respond on a computer with a wide browser window.",
   age:"Age", years:"years old", gender:"Gender", male:"Male", female:"Female", other:"Other", noAnswer:"Prefer not to answer",
   cvd:"Have you ever noticed difficulty seeing colors?", no:"No", yes:"Yes", unknown:"Not sure",
   agree:"I have read the explanation above and agree to participate in this study.",
   eAge:"Please enter your age as a number (10–120).", eGender:"Please select your gender.", eCvd:"Please answer the question about color vision.", eAgree:"Please check the consent box.",
-  instrTitle:"How to respond (1/2: Impressions)",
-  instr1:k=>`An image appears on the left and ${k} lines on the right. <b>Click</b> each line at the position closest to your impression of the image. You can drag to adjust after clicking.`,
-  instr2:k=>`Once you have answered all ${k} lines, the Next button becomes available. There are no right or wrong answers, so please answer intuitively.`,
+  instrTitle:"How to respond (1/2: Texture impressions)",
+  instr1:k=>`An image appears on the left and ${k} scales on the right. The two ends of each scale are labeled with opposite words. Imagine touching the material in the image, and click on the position on each scale that best represents your feelings from the touch. You can drag to adjust your answer after clicking.`,
+  instr2:k=>`There are no right or wrong answers, so please answer intuitively.`,
   instr3:"First, you will do a short practice.", startPractice:"Start practice",
   pracDone:"Practice complete.", pracDone2:"Please respond in the same way in the main task.", startMain:"Start main task",
   cPractice:(i,n)=>`Practice ${i} / ${n}`, cVas:(i,n)=>`Impressions ${i} / ${n}`, cMat:(i,n)=>`Material ${i} / ${n}`,
-  hintAll:k=>`Please answer all ${k} lines`, hintLeft:n=>`${n} remaining`, imgFail:"Could not load the image: ",
+  hintAll:k=>`Please answer all ${k} scales`, hintLeft:n=>`${n} remaining`, imgFail:"Could not load the image: ",
   p2Title:"How to respond (2/2: Material)",
-  p2a:"The impression ratings are finished. Next, you will see the same images one by one and rate how close each image is to each of the materials listed.",
-  p2b:"The image appears on the left and one line for each material on the right. For each material, click the position on the line that shows how much the image looks like that material (left end: Not plausible; right end: Plausible). Once you have answered all the lines, the Next button becomes available.",
+  p2a:"The texture ratings are finished. Next, you will see the same images again, and answer what materials they appear to be made of.",
+  p2b:`The image appears on the left and one scale for each material on the right. Indicate the extent to which the image appears to be made of each material. Click on the position on each scale that best represents your impression, and answer intuitively. The left end of each scale means "This could not in any way be material X, where X is the given material" and the right end means "This is almost certainly material X."`,
   thanks:"Thank you very much.", sending:"Sending…", wait:"Please wait.",
   ok:"Your responses have been submitted. You may close this page.",
   fail:"Submission failed. Please try again, or save the response file and send it to the researcher.",
@@ -179,6 +183,14 @@ const rows = [], demo = {};
 const pid = "P" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const show = h => app.innerHTML = h;
 const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+// タスク1と必ず違う順序にする(どの位置でも同じ画像にならず、タスク1の最後の画像で始まることもない)
+function differentOrder(a){
+  for (let k=0; k<1000; k++){
+    const s = shuffle(a);
+    if (s.every((x,i) => x.id !== a[i].id) && s[0].id !== a[a.length-1].id) return s;
+  }
+  return a.slice(1).concat(a[0]);   // 念のための代替(1つずらす)
+}
 
 function dummy(n){
   const h = (n*47)%360;
@@ -189,9 +201,29 @@ let imgs = CONFIG.images.length ? CONFIG.images.map(s=>({src:s,id:s.split("/").p
 const N = imgs.length;
 const IMG_ORDER = imgs.slice();
 const PRACTICE = (CONFIG.practiceImages.length ? CONFIG.practiceImages : [dummy(101), dummy(102)]).map((s,i) => ({src:s, id:"practice_"+(i+1)}));
-// パート2の各バー(素材名を見出しにして、共通の「らしくない―らしい」線を付ける)
-const MAT_ITEMS = CONFIG.materials.map(m => ({id:m.id, caption:m.label, big:true, left:CONFIG.materialScale.left, right:CONFIG.materialScale.right}));
+// タスク2の各バー: 素材名を見出しにし、両端の文言は{X}を素材名に置き換える(英語は小文字)
+const MAT_ITEMS = CONFIG.materials.map(m => {
+  const fill = s => ({ja: s.ja.replace("{X}", m.label.ja), en: s.en.replace("{X}", m.label.en.toLowerCase())});
+  return {id:m.id, caption:m.label, big:true, left:fill(CONFIG.materialScale.left), right:fill(CONFIG.materialScale.right)};
+});
 let tStart = 0, dirty = false, practiceMode = false, pi = 0, ti = 0, mi = 0, morder = [];
+
+/* ---- 開発者用: ページ番号(?dev=1 のときだけ、画面左下に薄く表示) ----
+   0=最初の画面 1=説明 2〜=練習 → 本番の説明 → タスク1 → タスク2の説明 → タスク2 → 終了画面 */
+const DEV = new URLSearchParams(location.search).get("dev") === "1";
+const P = PRACTICE.length, TOTAL = 5 + P + 2*N;
+const STARTS = [0, 1, 2, 2+P, 3+P, 3+P+N, 4+P+N, 4+P+2*N];   // 各セクションの先頭ページ
+let curPage = 0, devUsed = false, badge = null;
+function mark(p){
+  curPage = p;
+  if (!DEV) return;
+  if (!badge) {
+    badge = document.createElement("div");
+    badge.style.cssText = "position:fixed;left:8px;bottom:6px;font-size:10px;opacity:.35;z-index:99;pointer-events:none";
+    document.body.appendChild(badge);
+  }
+  badge.textContent = `${p+1}/${TOTAL}`;
+}
 
 addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 const preload = () => [...imgs, ...PRACTICE].forEach(i => { new Image().src = i.src; });
@@ -237,6 +269,7 @@ const preload = () => [...imgs, ...PRACTICE].forEach(i => { new Image().src = i.
 
 /* ---------- 画面1: 説明・同意・属性 ---------- */
 function screenIntro(){
+  mark(0);
   show(`<div class="card">
     <div class="lang"><a href="#" data-l="ja" class="${LANG==="ja"?"on":""}">日本語</a> | <a href="#" data-l="en" class="${LANG==="en"?"on":""}">English</a></div>
     <h1>${t("introTitle")}</h1>
@@ -274,6 +307,7 @@ function screenIntro(){
 }
 
 function screenInstr(){
+  mark(1);
   const K = CONFIG.items.length;
   show(`<div class="card"><h1>${t("instrTitle")}</h1>
     <p>${t("instr1")(K)}</p><p>${t("instr2")(K)}</p>
@@ -337,18 +371,20 @@ function nextPractice(){
   screenVAS(PRACTICE[pi]);
 }
 function screenMainIntro(){
+  mark(2+P);
   practiceMode = false; count.textContent = "";
   show(`<div class="card"><h1>${t("pracDone")}</h1><p>${t("pracDone2")}</p><button id="go">${t("startMain")}</button></div>`);
   document.getElementById("go").onclick = () => { ti = 0; nextVAS(); };
 }
 
-/* ---------- パート1: 印象評価 ---------- */
+/* ---------- タスク1: 質感の印象 ---------- */
 function nextVAS(){
   prog.style.width = (100*ti/(2*N)) + "%";
   if (ti >= N) return screenPart2Intro();
   screenVAS(imgs[ti]);
 }
 function screenVAS(im){
+  mark(practiceMode ? 2+pi : 3+P+ti);
   screenScale({im, items:CONFIG.items, heading:L(CONFIG.heading),
     countText: practiceMode ? t("cPractice")(pi+1, PRACTICE.length) : t("cVas")(ti+1, N),
     onNext:(vals, rt) => {
@@ -359,11 +395,12 @@ function screenVAS(im){
     }});
 }
 
-/* ---------- パート2: 素材らしさ(VAS) ---------- */
+/* ---------- タスク2: 素材らしさ ---------- */
 function screenPart2Intro(){
+  mark(3+P+N);
   count.textContent = "";
   show(`<div class="card"><h1>${t("p2Title")}</h1><p>${t("p2a")}</p><p>${t("p2b")}</p><button id="go">${t("start")}</button></div>`);
-  document.getElementById("go").onclick = () => { morder = CONFIG.materialOrder === "random" ? shuffle(imgs) : imgs; mi = 0; nextMat(); };
+  document.getElementById("go").onclick = () => { morder = differentOrder(imgs); mi = 0; nextMat(); };
 }
 function nextMat(){
   prog.style.width = (100*(N+mi)/(2*N)) + "%";
@@ -371,6 +408,7 @@ function nextMat(){
   screenMat(morder[mi]);
 }
 function screenMat(im){
+  mark(4+P+N+mi);
   screenScale({im, items:MAT_ITEMS, heading:L(CONFIG.materialHeading), countText:t("cMat")(mi+1, N), compact:true,
     onNext:(vals, rt) => {
       MAT_ITEMS.forEach((it,k) => addRow({task:"material", trial_index:mi+1, image_id:im.id, item_id:it.id,
@@ -383,7 +421,7 @@ function screenMat(im){
 const COLS = ["participant_id","age","gender","color_vision","task","trial_index","image_id","item_id","pole_left","pole_right","value","rt_ms_image","screen_w","screen_h","timestamp","lang"];
 function addRow(o){ rows.push(Object.assign({participant_id:pid, ...demo, screen_w:innerWidth, screen_h:innerHeight, timestamp:new Date().toISOString(), lang:LANG}, o)); }
 
-// スプレッドシート用「1人1行」。性別・色覚は言語に関係なく日本語ラベルで保存(言語は最後の列)
+// スプレッドシート用「1人1行」。性別・色覚は言語に関係なく日本語ラベルで保存
 function buildWide(){
   const G = {male:"男性", female:"女性", other:"その他", no_answer:"回答しない"};
   const C = {no:"ない", yes:"ある", unknown:"わからない", no_answer:"回答しない"};
@@ -391,15 +429,13 @@ function buildWide(){
   const v = [pid, demo.age, G[demo.gender], C[demo.color_vision], Math.round((performance.now()-tStart)/1000)];
   const row = (task, id, item) => rows.find(x => x.task===task && x.image_id===id && x.item_id===item);
   const val = (task, id, item) => { const r = row(task, id, item); return r ? Number(r.value) : ""; };
-  const sec = (task, id, item) => { const r = row(task, id, item); return r ? Math.round(r.rt_ms_image/10)/100 : ""; };   // 秒(小数第2位まで)
+  const sec = (task, id, item) => { const r = row(task, id, item); return r ? Math.round(r.rt_ms_image/10)/100 : ""; };   // 秒(小数第2位)
 
   IMG_ORDER.forEach(im => CONFIG.items.forEach(it => { h.push(`${im.id}_${it.id}`); v.push(val("vas", im.id, it.id)); }));
   IMG_ORDER.forEach(im => CONFIG.materials.forEach(m => { h.push(`${im.id}_mat_${m.id}`); v.push(val("material", im.id, m.id)); }));
-
   const order = (task, item) => rows.filter(x => x.task===task && x.item_id===item).map(x => x.image_id).join("|");
   h.push("order_vas", "order_material", "lang");
   v.push(order("vas", CONFIG.items[0].id), order("material", CONFIG.materials[0].id), LANG);
-
   // 各ページの回答時間(秒)。練習は記録しない
   IMG_ORDER.forEach(im => { h.push(`${im.id}_vas_sec`); v.push(sec("vas", im.id, CONFIG.items[0].id)); });
   IMG_ORDER.forEach(im => { h.push(`${im.id}_mat_sec`); v.push(sec("material", im.id, CONFIG.materials[0].id)); });
@@ -425,7 +461,12 @@ async function send(){
 
 const sendingScreen = () => show(`<div class="card"><h1>${t("sending")}</h1><p>${t("wait")}</p></div>`);
 async function screenEnd(){
+  mark(4+P+2*N);
   count.textContent = ""; prog.style.width = "100%";
+  if (devUsed) {   // 開発者用の移動操作を使った場合は、データを送信しない
+    show(`<div class="card"><h1>${t("thanks")}</h1><p>(dev: 移動操作を使ったため、データは送信していません)</p></div>`);
+    return;
+  }
   if (!CONFIG.postUrl) return endScreen("save");
   sendingScreen();
   endScreen(await send() ? "ok" : "fail");
@@ -439,6 +480,42 @@ function endScreen(state){
   const dl = document.getElementById("dl"), retry = document.getElementById("retry");
   if (dl) dl.onclick = download;
   if (retry) retry.onclick = async () => { sendingScreen(); endScreen(await send() ? "ok" : "fail"); };
+}
+
+/* ===== 開発者用の隠しページ移動(URLに ?dev=1 を付けたときだけ有効)=====
+   → / ←  : 次のページ / 前のページ
+   ↓ / ↑  : 次のセクションの先頭 / 前のセクションの先頭
+   (年齢の入力欄にカーソルがあるときは、Shiftを押しながら矢印キーを使う) */
+if (DEV) {
+  function gotoPage(i){
+    i = Math.max(0, Math.min(TOTAL-1, i));
+    devUsed = true; dirty = false; practiceMode = false;
+    if (!demo.gender) Object.assign(demo, {age:0, gender:"no_answer", color_vision:"no_answer"});
+    if (!tStart) tStart = performance.now();
+    if (i === 0) return screenIntro();
+    if (i === 1) return screenInstr();
+    if (i < 2+P) { practiceMode = true; pi = i-2; return screenVAS(PRACTICE[pi]); }
+    if (i === 2+P) return screenMainIntro();
+    if (i < 3+P+N) { ti = i-(3+P); return screenVAS(imgs[ti]); }
+    if (i === 3+P+N) return screenPart2Intro();
+    if (i < 4+P+2*N) { if (!morder.length) morder = differentOrder(imgs); mi = i-(4+P+N); return screenMat(morder[mi]); }
+    return screenEnd();
+  }
+  const DIR = {ArrowRight:"R", ArrowLeft:"L", ArrowDown:"D", ArrowUp:"U"};
+  addEventListener("keydown", e => {
+    const dir = DIR[e.key];
+    if (!dir || e.ctrlKey || e.altKey || e.metaKey) return;
+    const el = document.activeElement;
+    if (el && el.tagName === "INPUT" && el.type === "number" && !e.shiftKey) return;   // 年齢欄の操作は邪魔しない
+    e.preventDefault(); e.stopPropagation();   // バーの矢印キー調整よりも優先する
+    if (e.repeat) return;                      // 押しっぱなしで連続移動しないようにする
+    let to = curPage;
+    if (dir === "R") to = curPage + 1;
+    else if (dir === "L") to = curPage - 1;
+    else if (dir === "D") to = STARTS.find(s => s > curPage) ?? curPage;
+    else to = [...STARTS].reverse().find(s => s < curPage) ?? curPage;
+    gotoPage(to);
+  }, true);
 }
 
 applyLang();
