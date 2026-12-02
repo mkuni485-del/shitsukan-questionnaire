@@ -36,7 +36,7 @@ button:focus-visible,.track:focus-visible{outline:3px solid var(--fg);outline-of
 .bars.compact .labels span{max-width:48%}
 .bars.compact .foot{margin-top:40px}
 .cap{font-size:.85rem;color:var(--sub);margin-bottom:6px}
-.cap.big{font-size:1rem;font-weight:bold;color:var(--fg);margin-bottom:5}
+.cap.big{font-size:1rem;font-weight:bold;color:var(--fg);margin-bottom:5px}
 .track{position:relative;height:34px;cursor:pointer;touch-action:none}
 .track::before{content:"";position:absolute;left:0;right:0;top:16px;height:2px;background:var(--line)}
 .track::after{content:"";position:absolute;left:0;right:0;top:-30px;bottom:-30px}
@@ -72,12 +72,12 @@ const CONFIG = {
   practiceImages: [ "practice1.png", "practice2.png" ],   // 練習用2枚(本番とは別のもの)。空ならダミー画像
   randomize: true,           // true=タスク1の提示順を参加者ごとにランダム化(タスク2は常にタスク1と違う順序)
 
-  // タスク1: 質感の印象(左=ネガティブ / 右=ポジティブ)
+  // タスク1: 質感の印象(左=ネガティブ / 右=ポジティブ)。sheet=スプレッドシートの見出しに使う名前
   items: [
-    { id: "hard_soft",    left: {ja:"硬そう",   en:"Hard"},      right: {ja:"柔らかそう", en:"Soft"} },
-    { id: "rough_smooth", left: {ja:"粗そう",   en:"Rough"},     right: {ja:"滑らかそう", en:"Smooth"} },
-    { id: "warm_cool",    left: {ja:"冷たそう", en:"Cold"},      right: {ja:"温かそう",   en:"Warm"} },
-    { id: "natural",      left: {ja:"不自然",   en:"Unnatural"}, right: {ja:"自然",       en:"Natural"},
+    { id: "hard_soft",    sheet: "硬さ",   left: {ja:"硬そう",   en:"Hard"},      right: {ja:"柔らかそう", en:"Soft"} },
+    { id: "rough_smooth", sheet: "粗さ",   left: {ja:"粗そう",   en:"Rough"},     right: {ja:"滑らかそう", en:"Smooth"} },
+    { id: "warm_cool",    sheet: "温度感", left: {ja:"冷たそう", en:"Cold"},      right: {ja:"温かそう",   en:"Warm"} },
+    { id: "natural",      sheet: "自然さ", left: {ja:"不自然",   en:"Unnatural"}, right: {ja:"自然",       en:"Natural"},
       caption: {ja:"素材と形状の組み合わせが", en:"The combination of material and shape looks"} }
   ],
   heading: {
@@ -85,7 +85,7 @@ const CONFIG = {
     en: "Imagine touching the material in the image, and click on the position on each scale that best represents your feelings from the touch. Answer intuitively."
   },
 
-  // タスク2: 各素材にどれくらい近いか。{X}は各素材名に置き換わる(英語は小文字)
+  // タスク2: 各素材にどれくらい近いか。{X}は各素材名に置き換わる(英語は小文字)。sheet省略時は日本語の素材名が見出しになる
   materials: [
     { id: "cloth", label: {ja:"布",   en:"Fabric"} },
     { id: "metal", label: {ja:"金属", en:"Metal"} },
@@ -100,6 +100,38 @@ const CONFIG = {
   materialHeading: {
     ja: "画像内の物体の素材は以下に挙げる素材にどれくらい近いと思いますか?該当する各線上の位置をクリックし、直感で答えてください。",
     en: "To what extent does this image appear to be made of each material listed below? Click on the position on each scale that best represents your impression, and answer intuitively."
+  },
+
+  /* ---------- スプレッドシートの見出し設定 ----------
+     回答は「見出しの名前」で列に振り分けられる(順番ではなく名前で照合)。
+     見出しを変更すると、新しい名前の列が右端に追加されるため、変更後は一度シートを空にしてから使うこと。 */
+  sheet: {
+    // 先頭に並ぶ列。[内部名, 見出し]。見出しは自由に変更、行の削除・並べ替えもできる。
+    // 内部名: participant_id, age, gender, color_vision, timestamp, total_time_sec, screen, viewport, os, lang, order_vas, order_material
+    fixed: [
+      ["participant_id",  "ID"],
+      ["age",             "年齢"],
+      ["gender",          "性別"],
+      ["color_vision",    "色覚異常"],
+      ["timestamp",       "回答日時"],
+      ["total_time_sec",  "全体の回答時間(秒)"],
+      ["screen",          "スクリーンサイズ"],
+      ["viewport",        "ブラウザ画面サイズ"],
+      ["os",              "OS"]
+    ],
+    // 画像×項目の列の見出しの形。{image}=画像名、{item}=上のsheet名(またはmaterialsの素材名)
+    vas:    "タスク1_{image}_{item}",
+    mat:    "タスク2_{image}_{item}",
+    vasSec: "タスク1_{image}_回答時間(秒)",
+    matSec: "タスク2_{image}_回答時間(秒)",
+    // 末尾に並ぶ列
+    tail: [
+      ["order_vas",       "タスク1の提示順"],
+      ["order_material",  "タスク2の提示順"],
+      ["lang",            "言語"]
+    ],
+    // 見出しに使う画像名。省略した画像は「ファイル名から拡張子を除いたもの」になる。例: {"2D_denim.png": "2D_デニム"}
+    imageNames: {}
   },
 
   ui: {   // UIのカスタマイズ(パスはHTMLからの相対パス)
@@ -199,7 +231,7 @@ function dummy(n){
 }
 let imgs = CONFIG.images.length ? CONFIG.images.map(s=>({src:s,id:s.split("/").pop()})) : Array.from({length:15},(_,i)=>({src:dummy(i+1),id:"demo_"+String(i+1).padStart(2,"0")}));
 const N = imgs.length;
-const IMG_ORDER = imgs.slice();
+const IMG_ORDER = imgs.slice();   // スプレッドシートの列順用(シャッフル前の順番)
 if (CONFIG.randomize) imgs = shuffle(imgs);   // ページを開いた時点で、参加者ごとにタスク1の順序をランダムに決める
 const PRACTICE = (CONFIG.practiceImages.length ? CONFIG.practiceImages : [dummy(101), dummy(102)]).map((s,i) => ({src:s, id:"practice_"+(i+1)}));
 // タスク2の各バー: 素材名を見出しにし、両端の文言は{X}を素材名に置き換える(英語は小文字)
@@ -422,26 +454,53 @@ function screenMat(im){
 const COLS = ["participant_id","age","gender","color_vision","task","trial_index","image_id","item_id","pole_left","pole_right","value","rt_ms_image","screen_w","screen_h","timestamp","lang"];
 function addRow(o){ rows.push(Object.assign({participant_id:pid, ...demo, screen_w:innerWidth, screen_h:innerHeight, timestamp:new Date().toISOString(), lang:LANG}, o)); }
 
-// スプレッドシート用「1人1行」。性別・色覚は言語に関係なく日本語ラベルで保存
-function buildWide(){
+// 回答に使われたパソコンのOS(バージョンまでは、ブラウザの仕様上、確実には取れない)
+function detectOS(){
+  const ua = navigator.userAgent, p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  if (/iPhone|iPod/.test(ua)) return "iOS";
+  if (/iPad/.test(ua)) return "iPadOS";
+  if (/Android/.test(ua)) return "Android";
+  if (/CrOS/.test(ua)) return "ChromeOS";
+  if (/Win/i.test(p) || /Windows/.test(ua)) return "Windows";
+  if (/Mac/i.test(p) || /Mac OS X/.test(ua)) return navigator.maxTouchPoints > 1 ? "iPadOS" : "macOS";
+  if (/Linux|X11/i.test(p + ua)) return "Linux";
+  return "不明";
+}
+
+// スプレッドシートに送る「1人1行」。{label:見出し, value:値}の並びを作る。CONFIG.sheetの設定に従う。
+function buildColumns(){
+  const S = CONFIG.sheet;
   const G = {male:"男性", female:"女性", other:"その他", no_answer:"回答しない"};
   const C = {no:"ない", yes:"ある", unknown:"わからない", no_answer:"回答しない"};
-  const h = ["participant_id","age","gender","color_vision","total_time_sec"];
-  const v = [pid, demo.age, G[demo.gender], C[demo.color_vision], Math.round((performance.now()-tStart)/1000)];
+  const d = new Date(), z = n => String(n).padStart(2,"0");
+  const order = (task, item) => rows.filter(x => x.task===task && x.item_id===item).map(x => x.image_id).join("|");
+  const meta = {
+    participant_id: pid, age: demo.age, gender: G[demo.gender], color_vision: C[demo.color_vision],
+    timestamp: `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`,   // 回答完了時刻(回答者のPCの時刻)
+    total_time_sec: Math.round((performance.now() - tStart) / 1000),
+    screen: `${screen.width}x${screen.height}`, viewport: `${innerWidth}x${innerHeight}`, os: detectOS(), lang: LANG,
+    order_vas: order("vas", CONFIG.items[0].id), order_material: order("material", CONFIG.materials[0].id)
+  };
   const row = (task, id, item) => rows.find(x => x.task===task && x.image_id===id && x.item_id===item);
   const val = (task, id, item) => { const r = row(task, id, item); return r ? Number(r.value) : ""; };
-  const sec = (task, id, item) => { const r = row(task, id, item); return r ? Math.round(r.rt_ms_image/10)/100 : ""; };   // 秒(小数第2位)
+  const sec = (task, id, item) => { const r = row(task, id, item); return r ? Math.round(r.rt_ms_image/10)/100 : ""; };
+  const imgName = im => (S.imageNames && S.imageNames[im.id]) || im.id.replace(/\.[^.]+$/, "");
+  const fill = (tpl, im, item) => tpl.split("{image}").join(imgName(im)).split("{item}").join(item);
 
-  IMG_ORDER.forEach(im => CONFIG.items.forEach(it => { h.push(`${im.id}_${it.id}`); v.push(val("vas", im.id, it.id)); }));
-  IMG_ORDER.forEach(im => CONFIG.materials.forEach(m => { h.push(`${im.id}_mat_${m.id}`); v.push(val("material", im.id, m.id)); }));
-  const order = (task, item) => rows.filter(x => x.task===task && x.item_id===item).map(x => x.image_id).join("|");
-  h.push("order_vas", "order_material", "lang");
-  v.push(order("vas", CONFIG.items[0].id), order("material", CONFIG.materials[0].id), LANG);
-  // 各ページの回答時間(秒)。練習は記録しない
-  IMG_ORDER.forEach(im => { h.push(`${im.id}_vas_sec`); v.push(sec("vas", im.id, CONFIG.items[0].id)); });
-  IMG_ORDER.forEach(im => { h.push(`${im.id}_mat_sec`); v.push(sec("material", im.id, CONFIG.materials[0].id)); });
-  return {h, v};
+  const cols = [];
+  const add = (label, value) => cols.push({label, value});
+  S.fixed.forEach(([k, label]) => add(label, meta[k] ?? ""));
+  IMG_ORDER.forEach(im => CONFIG.items.forEach(it => add(fill(S.vas, im, it.sheet ?? it.id), val("vas", im.id, it.id))));
+  IMG_ORDER.forEach(im => CONFIG.materials.forEach(m => add(fill(S.mat, im, m.sheet ?? J(m.label)), val("material", im.id, m.id))));
+  IMG_ORDER.forEach(im => add(fill(S.vasSec, im, ""), sec("vas", im.id, CONFIG.items[0].id)));
+  IMG_ORDER.forEach(im => add(fill(S.matSec, im, ""), sec("material", im.id, CONFIG.materials[0].id)));
+  S.tail.forEach(([k, label]) => add(label, meta[k] ?? ""));
+
+  const seen = {};   // 同じ見出しが重なったら (2)(3)… を付けて区別する
+  cols.forEach(c => { seen[c.label] = (seen[c.label] || 0) + 1; if (seen[c.label] > 1) c.label += `(${seen[c.label]})`; });
+  return cols;
 }
+
 function toCSV(){
   const esc = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g,'""')}"`; };
   return "\uFEFF" + [COLS.join(","), ...rows.map(r => COLS.map(c => esc(r[c])).join(","))].join("\r\n");
@@ -452,10 +511,12 @@ function download(){
   a.download = `${CONFIG.studyName}_${pid}.csv`; a.click();
   dirty = false;
 }
+let payload = null;   // 再送信しても、同じ内容(同じ回答日時)を送るために保持する
 async function send(){
-  const w = buildWide();
+  payload = payload || buildColumns();
   try {
-    const r = await fetch(CONFIG.postUrl, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({header:w.h, values:w.v})});
+    const r = await fetch(CONFIG.postUrl, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify({header:payload.map(c => c.label), values:payload.map(c => c.value)})});
     return r.ok;
   } catch(e){ return false; }
 }
