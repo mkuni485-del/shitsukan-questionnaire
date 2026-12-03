@@ -71,6 +71,7 @@ const CONFIG = {
   ],
   practiceImages: [ "practice1.png", "practice2.png" ],   // 練習用2枚(本番とは別のもの)。空ならダミー画像
   randomize: true,           // true=タスク1の提示順を参加者ごとにランダム化(タスク2は常にタスク1と違う順序)
+  shuffleMaterialBars: true,   // true=タスク2の5本の線の並びを、ページごとにランダムにする
 
   // タスク1: 質感の印象(左=ネガティブ / 右=ポジティブ)。sheet=スプレッドシートの見出しに使う名前
   items: [
@@ -240,6 +241,7 @@ const MAT_ITEMS = CONFIG.materials.map(m => {
   return {id:m.id, caption:m.label, big:true, left:fill(CONFIG.materialScale.left), right:fill(CONFIG.materialScale.right)};
 });
 let tStart = 0, dirty = false, practiceMode = false, pi = 0, ti = 0, mi = 0, morder = [];
+const barOrder = {};   // 画像ごとの、タスク2での線の並び(記録用)
 
 /* ---- 開発者用: ページ番号(?dev=1 のときだけ、画面左下に薄く表示) ----
    0=最初の画面 1=説明 2〜=練習 → 本番の説明 → タスク1 → タスク2の説明 → タスク2 → 終了画面 */
@@ -442,9 +444,11 @@ function nextMat(){
 }
 function screenMat(im){
   mark(4+P+N+mi);
-  screenScale({im, items:MAT_ITEMS, heading:L(CONFIG.materialHeading), countText:t("cMat")(mi+1, N), compact:true,
+  const items = CONFIG.shuffleMaterialBars ? shuffle(MAT_ITEMS) : MAT_ITEMS;   // このページで画面に出る順
+  barOrder[im.id] = items.map(it => it.id).join(">");
+  screenScale({im, items, heading:L(CONFIG.materialHeading), countText:t("cMat")(mi+1, N), compact:true,
     onNext:(vals, rt) => {
-      MAT_ITEMS.forEach((it,k) => addRow({task:"material", trial_index:mi+1, image_id:im.id, item_id:it.id,
+      items.forEach((it,k) => addRow({task:"material", trial_index:mi+1, image_id:im.id, item_id:it.id, bar_pos:k+1,
         pole_left:J(it.left), pole_right:J(it.right), value:vals[k].toFixed(1), rt_ms_image:rt}));
       mi++; nextMat();
     }});
